@@ -6,38 +6,35 @@
 ![Python 3.13+](https://img.shields.io/badge/python-3.13%2B-blue)
 ![OGC API - Features](https://img.shields.io/badge/OGC-API%20Features-0A66C2)
 
-An urban digital twin of Sofia for **site selection**: given a district and a type of
-facility (pharmacy, supermarket, kindergarten...), it shows where demand is under-served,
-simulates what happens when a facility opens or closes, and **recommends the best
-locations for a new one - with the numbers behind each pick**.
+An urban digital twin of Sofia that answers one question: **where should the next
+pharmacy open?** It scores every part of the city with a 0-100 **need index**, lets you
+test opening or closing pharmacies against today's network, and recommends the five
+best locations - **with the numbers behind each pick**.
 
-The twin models each district as a grid of demand cells (residents, footfall) and the
-existing facilities as the supply. Distances drive a Huff gravity model of how residents
-split between competitors; a greedy maximal-coverage search then ranks candidate
-locations by how many currently unserved residents they would reach.
-
-> **Status:** early development. The model, the app and the OGC service run end to end on
-> deterministic synthetic data for two pilot districts; the ingestion pipelines for the
-> real data sources below are in progress.
+The city is modelled as a hexagonal [H3](https://h3geo.org/) grid (resolution 9, ~0.1 km²
+per cell). Residents per cell are estimated from cadastre building data, completed with
+newer OpenStreetMap buildings and calibrated to the 2021 census; existing pharmacies are the supply, and a Huff gravity model splits each
+cell's residents between the pharmacies within walking reach.
 
 ## Layout
 
 | Path | Purpose |
 |------|---------|
-| `sitetwin/` | Pure-Python core - distances, Huff model, KPIs, simulation and recommendation (`api.py`). Depends only on NumPy and pandas, unit-testable in isolation. |
-| `sitetwin/data.py` | The single data-access point: demand cells and facilities per district. Swapping synthetic data for PostGIS happens here only. |
-| `ingest/` | Pipelines from the open data sources into harmonised PostGIS tables. |
-| `app/` | The Streamlit + pydeck interface - map, scenario controls, KPI comparison, recommendations. |
-| `ogc/` | pygeoapi configuration publishing the twin's layers as OGC API - Features. |
-| `tests/` | pytest suite for the model and the public API. |
-| `docker-compose.yml` | PostGIS, pygeoapi and the app as one stack. |
+| `sitetwin/api.py` | Public interface: `recommend()`, `score_location()`, `simulate()`. |
+| `sitetwin/model/` | Need index, Huff model, recommendations, district totals and leave-one-out validation. Pure NumPy/SciPy, unit-testable without a database. |
+| `sitetwin/domain.py`, `sitetwin/config.py` | Domain types (`Scenario`, `Weights`, `Recommendation`, ...) with input validation, and every tunable constant (radii, weights, H3 resolution). |
+| `sitetwin/data.py` | The single data-access point: reads the prepared PostGIS tables into memory once. |
+| `sitetwin/etl/` | Pipelines from the open data sources into PostGIS (`python -m sitetwin.etl`), and the database schema. |
+| `app/` | Streamlit + pydeck interface - map layers, weights, recommendations, GeoPackage export. |
+| `ogc/` | pygeoapi configuration publishing `cells`, `districts` and `facilities` as OGC API - Features. |
+| `tests/` | pytest suite. |
 
 ## Prerequisites
 
 - **[Python](https://www.python.org/) 3.13+**
 - **[Git](https://git-scm.com/)** (to clone)
-- [Docker](https://www.docker.com/) only for the full stack (PostGIS + OGC API); the app
-  and the tests run without it.
+- [Docker](https://www.docker.com/) for the full stack (PostGIS + OGC API). The app also
+  runs without it on a built-in synthetic sample.
 
 ## Setup
 
@@ -53,23 +50,24 @@ python -m venv .venv
 
 # 3. Install dependencies
 pip install -r requirements-dev.txt    # app + tests
-pip install -r requirements-geo.txt    # only for the ingestion pipelines
+pip install -r requirements-geo.txt    # only to run the ingestion pipelines
 ```
 
 ## Running it
 
+### Quick look, no database
+
 ```bash
-streamlit run app/main.py           # app at http://localhost:8501
-pytest                              # run the test suite
-ruff check .                        # lint
-ruff format .                       # format
+SITETWIN_DATA=sample streamlit run app/main.py    # PowerShell: $env:SITETWIN_DATA="sample"
 ```
 
 ### Full stack
 
 ```bash
-cp .env.example .env                # then set a real password
-docker compose up --build
+cp .env.example .env                   # then set a real password
+docker compose up -d db                # PostGIS
+docker compose run --rm etl            # download and load the open data (once)
+docker compose up --build              # app, OGC API and database
 ```
 
 | Service | Address |
@@ -78,63 +76,75 @@ docker compose up --build
 | OGC API - Features | http://localhost:5000/collections |
 | PostGIS | `localhost:5432` |
 
+### Development
+
+```bash
+pytest -q                           # tests
+ruff check .                        # lint
+ruff format .                       # format
+python -m sitetwin.etl districts    # run a single ingestion step
+```
+
 ## How to use
 
-1. Pick a **district** and a **facility type** in the sidebar, and set the **service
-   radius** - how far a resident is willing to go.
-2. The map shows every demand cell as a column: height = residents, red = no facility
-   within the radius. Black points are the existing facilities.
-3. The **recommended locations** (green) are ranked by how many unserved residents each
-   would reach, each with its justification.
-4. To test your own location, enter its coordinates and tick **Place a new facility
-   here**: the KPI cards compare the scenario against the baseline - unserved residents,
-   mean distance to the nearest facility, and the new facility's market share.
+1. Pick the **service radius** - how far a resident will walk (300, 500 or 800 m) - and,
+   if you like, re-weight the five factors of the need index.
+2. Shade the map by **need index** or **population**. At the **Districts** level each of
+   the 24 districts shows its totals (residents, density, pharmacies, resident-weighted
+   need); at the **Cells** level the map zooms in to individual cells and pharmacies.
+   Pharmacies, recommendations and district outlines can be toggled in the sidebar.
+3. The **recommended locations** are the five highest-scoring cells with commercial
+   premises, at least 500 m apart. Each shows its index breakdown, how many residents it
+   would newly serve and its expected Huff market share.
+4. **Download as GeoPackage** to open the heatmap and the picks in QGIS or any GIS tool.
 
 ### From code
 
 ```python
-from sitetwin import recommend, simulate
+from sitetwin import recommend, score_location
+from sitetwin.domain import Location, Weights
 
-recommend("Mladost", "pharmacy", k=3, radius_m=500)
-# [{"lat": 42.65405, "lon": 23.37445, "score": 22342.0,
-#   "reasons": ["22,342 residents without a pharmacy within 500 m",
-#               "nearest existing pharmacy is 879 m away"]}, ...]
+result = recommend(radius_m=500, weights=Weights(), count=5)
+result.top[0].score
+# PointScore(location=Location(lat=42.784, lon=23.388), index=84.9,
+#            contributions={"unserved": 39.4, "distance": 20.4, ...},
+#            newly_served=2580.5, distance_m=4345.6, market_share_pct=100.0)
 
-simulate("Mladost", "pharmacy", add=[(42.65405, 23.37445)])
-# {"baseline": {...KPIs}, "scenario": {...KPIs}, "cells": DataFrame,
-#  "facilities": DataFrame, "new_share": [0.238]}
+score_location(Location(42.6977, 23.3219), radius_m=500)
 ```
 
 ## Model
 
 | Part | Method |
 |------|--------|
-| Demand | Residents per grid cell. Target: estimated from cadastre building floor area, calibrated to census population. |
-| Competition | Huff model: P(i -> j) = A_j * d_ij^-beta / sum_k A_k * d_ik^-beta, with beta = 2. |
-| KPIs | Unserved residents within the service radius, resident-weighted mean distance to the nearest facility, residents per facility, market share per facility. |
-| Recommendation | Greedy maximal coverage over candidate cells, O(k * n^2) for n cells. |
+| Demand | Residents per building = residential floor area (floors x footprint; ground floor excluded for mixed use), scaled so each district matches the 2021 census. Cadastre buildings (2019) are completed with OpenStreetMap buildings it lacks. GHS-POP fills cells without building data and cross-checks the estimate. |
+| Need index | I(x) = 100 (0.40 U + 0.25 D + 0.20 C + 0.10 T + 0.05 K): unserved residents in the radius, distance to the nearest pharmacy, Huff market share of a new pharmacy, transit stop within 300 m, commercial premises in the cell. U and D are percentile ranks over all of Sofia; C is min-max scaled. |
+| Competition | Huff model P(i -> j) = d_ij^-2 / sum_k d_ik^-2 over pharmacies within 2 km. Market share = expected customers / residents within 2 km. |
+| Recommendation | Highest-index cells with commercial premises, greedily spaced at least 500 m apart. |
+| Validation | Leave-one-out: each existing pharmacy is removed and the index computed at its site. Removing one of a cluster leaves no gap, so the check covers isolated pharmacies (none other within the radius); on Sofia's data 90% of them rank above the city median. |
 
 ## Data sources
 
 | Source | Used for |
 |--------|----------|
-| [OpenStreetMap](https://www.openstreetmap.org/) via [OSMnx](https://osmnx.readthedocs.io/) | Existing facilities, building footprints, street network |
-| [Cadastre (KAIS)](https://kais.cadastre.bg/) | Buildings - floors, area, use - for the residential demand estimate |
-| [NSI population grid](https://www.nsi.bg/) / [GHS-POP](https://human-settlement.emergency.copernicus.eu/) | Population to calibrate demand |
-| [Sofia Urban Data](https://urbandata.sofia.bg/) / [Sofiaplan](https://sofiaplan.bg/api/) | Municipal GIS layers and district boundaries |
-| [Sofia public transport GTFS](https://www.sofiatraffic.bg/bg/info-center/gtfs-danni) | Stops as a footfall proxy |
+| [OpenStreetMap](https://www.openstreetmap.org/) via [OSMnx](https://osmnx.readthedocs.io/) and the [Geofabrik](https://download.geofabrik.de/europe/bulgaria.html) extract | Pharmacies, building outlines and buildings missing from the cadastre |
+| [Sofiaplan](https://sofiaplan.bg/api/) | District boundaries; cadastre-derived building attributes (floors, units, use) |
+| [NSI Census 2021](https://www.nsi.bg/) | Population per district, to calibrate demand |
+| [GHS-POP](https://human-settlement.emergency.copernicus.eu/) | 100 m population grid, fallback and cross-check |
+| [Sofia public transport GTFS](https://www.sofiatraffic.bg/bg/info-center/gtfs-danni) | Transit stops |
+
+Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL).
 
 ## Tech stack
 
-- [Python 3.13](https://www.python.org/) with [NumPy](https://numpy.org/) and
-  [pandas](https://pandas.pydata.org/) - the model core.
+- [Python 3.13](https://www.python.org/) with [NumPy](https://numpy.org/),
+  [pandas](https://pandas.pydata.org/) and [SciPy](https://scipy.org/) - the model.
 - [GeoPandas](https://geopandas.org/), [Shapely](https://shapely.readthedocs.io/),
-  [OSMnx](https://osmnx.readthedocs.io/), [H3](https://h3geo.org/) - geospatial ingestion
-  and the hexagonal grid.
-- [PostgreSQL](https://www.postgresql.org/) + [PostGIS](https://postgis.net/) - spatial
-  storage, via [SQLAlchemy](https://www.sqlalchemy.org/) and
-  [GeoAlchemy2](https://geoalchemy-2.readthedocs.io/).
-- [pygeoapi](https://pygeoapi.io/) - OGC API - Features service.
+  [OSMnx](https://osmnx.readthedocs.io/), [rasterio](https://rasterio.readthedocs.io/),
+  [H3](https://h3geo.org/) - ingestion and the hexagonal grid.
+- [PostgreSQL](https://www.postgresql.org/) + [PostGIS](https://postgis.net/) via
+  [SQLAlchemy](https://www.sqlalchemy.org/) - spatial storage.
+- [pygeoapi](https://pygeoapi.io/) - OGC API - Features.
 - [Streamlit](https://streamlit.io/) + [pydeck](https://deckgl.readthedocs.io/) - the
   interactive interface.
 - [Docker Compose](https://docs.docker.com/compose/) - the full stack.
