@@ -62,11 +62,13 @@ jobs:
         run: pip install -r requirements-dev.txt
 
       - name: Smoke test
+        env:
+          SITETWIN_DATA: sample
         run: |
           python - <<'PY'
           from streamlit.testing.v1 import AppTest
           at = AppTest.from_file("app/main.py", default_timeout=60).run()
           assert not at.exception, at.exception
-          at.sidebar.checkbox[0].check().run()
+          at.sidebar.checkbox[0].uncheck().run()
           assert not at.exception, at.exception
           PY
