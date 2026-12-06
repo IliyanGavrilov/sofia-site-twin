@@ -5,7 +5,7 @@ from collections.abc import Callable
 
 from sqlalchemy import Engine
 
-from sitetwin.etl import db, demand, districts, metrics
+from sitetwin.etl import db, demand, districts, metrics, pharmacies, transit
 
 log = logging.getLogger(__name__)
 
@@ -20,11 +20,13 @@ def run_districts(engine: Engine) -> None:
         log.info("stored %d districts", districts.store_districts(conn))
 
 
-# Steps run in this order; add new loaders (pharmacies, transit) before "metrics".
+# Steps run in this order; "metrics" needs the facilities loaded by the two before it.
 STEPS: dict[str, Callable[[Engine], None]] = {
     "schema": run_schema,
     "districts": run_districts,
     "buildings": demand.run,
+    "pharmacies": pharmacies.run,
+    "transit": transit.run,
     "metrics": metrics.run,
 }
 

@@ -1,5 +1,6 @@
 import geopandas as gpd
 import osmnx as ox
+from sqlalchemy import Engine
 
 from sitetwin import config
 
@@ -17,3 +18,8 @@ def fetch_pharmacies(place: str) -> gpd.GeoDataFrame:
     gdf["source_ref"] = [f"{element}/{osm_id}" for element, osm_id in gdf.index]
     gdf["name"] = gdf["name"] if "name" in gdf else None
     return gdf[["source_ref", "name", "geometry"]].reset_index(drop=True)
+
+
+def run(engine: Engine) -> None:
+    """Replace the ``pharmacy`` rows of ``facilities`` with the current OSM pharmacies."""
+    raise NotImplementedError("the pharmacies step is not implemented yet")
