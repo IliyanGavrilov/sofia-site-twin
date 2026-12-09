@@ -75,7 +75,7 @@ def test_only_valid_boardable_unique_stops_inside_sofia_are_kept():
     frame = stops_from_gtfs(gtfs_stops())
     assert list(frame.source_ref) == ["0042", "0043"]
     assert set(frame.category) == {STOP}
-    assert frame.loc[1, "name"] == "B" 
+    assert frame.loc[1, "name"] == "B"
 
 
 def test_gtfs_ids_keep_leading_zeros():

@@ -1,10 +1,17 @@
+import logging
+
 import geopandas as gpd
 import osmnx as ox
+from shapely.geometry import box
 from sqlalchemy import Engine
 
 from sitetwin import config
+from sitetwin.etl import facilities, sources
+
+log = logging.getLogger(__name__)
 
 PHARMACY_TAGS = {"amenity": "pharmacy"}
+OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 
 
 def fetch_pharmacies(place: str) -> gpd.GeoDataFrame:
@@ -22,4 +29,13 @@ def fetch_pharmacies(place: str) -> gpd.GeoDataFrame:
 
 def run(engine: Engine) -> None:
     """Replace the ``pharmacy`` rows of ``facilities`` with the current OSM pharmacies."""
-    raise NotImplementedError("the pharmacies step is not implemented yet")
+    lon_min, lat_min, lon_max, lat_max = config.SOFIA_BOUNDS
+    features = ox.features_from_polygon(box(lon_min, lat_min, lon_max, lat_max), PHARMACY_TAGS)
+    count = facilities.load_facilities(
+        engine,
+        facilities.pharmacies_from_osm(features),
+        sources.OSM_PHARMACIES_DATASET,
+        OVERPASS_URL,
+        sources.OSM_LICENSE,
+    )
+    log.info("stored %d pharmacies", count)

@@ -5,7 +5,7 @@ from collections.abc import Callable
 
 from sqlalchemy import Engine
 
-from sitetwin.etl import db, demand, districts, facilities, metrics
+from sitetwin.etl import db, demand, districts, facilities, metrics, pharmacies
 
 log = logging.getLogger(__name__)
 
@@ -25,7 +25,7 @@ STEPS: dict[str, Callable[[Engine], None]] = {
     "schema": run_schema,
     "districts": run_districts,
     "buildings": demand.run,
-    "pharmacies": facilities.run_pharmacies,
+    "pharmacies": pharmacies.run,
     "transit": facilities.run_stops,
     "metrics": metrics.run,
 }

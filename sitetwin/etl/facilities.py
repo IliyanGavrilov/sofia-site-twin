@@ -1,16 +1,9 @@
-"""ETL steps for the ``facilities`` table: OSM pharmacies and GTFS transit stops.
-
-The transform functions are pure (DataFrame in, DataFrame out) so they can be tested
-without a database or network. Only ``fetch_*``, ``load_facilities`` and ``run_*`` do I/O.
-"""
-
 import logging
 import zipfile
 from pathlib import Path
 
 import geopandas as gpd
 import pandas as pd
-from shapely.geometry import box
 from sqlalchemy import Engine, text
 
 from sitetwin.config import SOFIA_BOUNDS
@@ -20,10 +13,8 @@ log = logging.getLogger(__name__)
 
 PHARMACY = "pharmacy"
 STOP = "transit_stop"
-OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 WGS84 = "EPSG:4326"
 UTM35N = "EPSG:32635"
-OSM_PHARMACY_TAGS = {"amenity": "pharmacy"}
 GTFS_STOPS_MEMBER = "stops.txt"
 BOARDABLE_LOCATION_TYPES = {0}
 FACILITY_COLUMNS = ["category", "name", "address", "source_ref", "lat", "lon"]
@@ -138,14 +129,6 @@ def read_gtfs_stops(path: Path) -> pd.DataFrame:
         return pd.read_csv(member, dtype=str, encoding="utf-8-sig")
 
 
-def fetch_osm_pharmacies() -> gpd.GeoDataFrame:
-    """Download all pharmacies inside Sofia's bounding box from OpenStreetMap."""
-    import osmnx as ox 
-
-    lon_min, lat_min, lon_max, lat_max = SOFIA_BOUNDS
-    return ox.features_from_polygon(box(lon_min, lat_min, lon_max, lat_max), OSM_PHARMACY_TAGS)
-
-
 def load_facilities(
     engine: Engine, frame: pd.DataFrame, dataset: str, source_url: str, license_: str
 ) -> int:
@@ -162,15 +145,6 @@ def load_facilities(
         conn.execute(UPSERT, [{**record, "dataset_id": dataset_id} for record in records])
         conn.execute(DELETE_STALE, {"dataset_id": dataset_id, "refs": list(frame["source_ref"])})
     return len(records)
-
-
-def run_pharmacies(engine: Engine) -> None:
-    """ETL step: OSM pharmacies -> ``facilities`` (category ``pharmacy``)."""
-    frame = pharmacies_from_osm(fetch_osm_pharmacies())
-    count = load_facilities(
-        engine, frame, sources.OSM_PHARMACIES_DATASET, OVERPASS_URL, sources.OSM_LICENSE
-    )
-    log.info("stored %d pharmacies", count)
 
 
 def run_stops(engine: Engine, refresh: bool = True) -> None:

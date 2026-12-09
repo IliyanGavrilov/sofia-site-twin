@@ -54,6 +54,7 @@ GTFS_LICENSE = "Creative Commons Attribution 4.0 International (CC BY 4.0)"
 GTFS_DATASET = "sofia_traffic_gtfs_stops"
 OSM_PHARMACIES_DATASET = "osm_pharmacies"
 
+
 def data_dir() -> Path:
     """Local cache directory for downloaded source files."""
     path = Path(os.environ.get(DATA_DIR_ENV, DEFAULT_DATA_DIR))

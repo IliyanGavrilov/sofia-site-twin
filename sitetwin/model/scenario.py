@@ -1,9 +1,3 @@
-"""What-if scenarios: KPI_01-KPI_04 for today's pharmacy network and for a changed one.
-
-Pure NumPy/pandas on top of ``CityModel``; nothing here touches the database, and a scenario
-never changes the model.
-"""
-
 import math
 
 import numpy as np

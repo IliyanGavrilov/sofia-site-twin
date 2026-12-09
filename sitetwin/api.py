@@ -12,7 +12,8 @@ from sitetwin.domain import (
     Weights,
     check_radius,
 )
-from sitetwin.model import recommend as recommender, scenario as scenarios
+from sitetwin.model import recommend as recommender
+from sitetwin.model import scenario as scenarios
 from sitetwin.model.need_index import CityModel
 from sitetwin.sample import SampleRepository
 

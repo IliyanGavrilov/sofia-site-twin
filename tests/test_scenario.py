@@ -14,6 +14,7 @@ LAT0, LON0 = 42.68, 23.30
 STEP = 0.004
 GRID = 6
 
+
 def make_model(pharmacies: list[tuple[int, float, float]] | None = None) -> CityModel:
     """A 6x6 grid of cells with 100 residents each; default: one pharmacy in a corner."""
     rows = [

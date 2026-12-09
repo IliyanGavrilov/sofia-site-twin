@@ -1,4 +1,3 @@
-
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
 import requests
@@ -34,10 +33,7 @@ def fetch_collection(
     if limit < 1:
         raise ValueError("limit must be positive")
 
-    url = (
-        f"{base_url.rstrip('/')}/collections/"
-        f"{collection}/items"
-    )
+    url = f"{base_url.rstrip('/')}/collections/{collection}/items"
 
     params: dict[str, str | int] = {
         "f": "json",
@@ -62,9 +58,7 @@ def fetch_collection(
             page = response.json()
 
             if not isinstance(page, dict) or "features" not in page:
-                raise ValueError(
-                    f"Invalid GeoJSON FeatureCollection for {collection}"
-                )
+                raise ValueError(f"Invalid GeoJSON FeatureCollection for {collection}")
 
             if first_page is None:
                 first_page = page.copy()
@@ -83,17 +77,13 @@ def fetch_collection(
             next_url = _next_page_url(base_url, next_links[0])
 
             if next_url in seen_urls:
-                raise RuntimeError(
-                    f"Repeated pagination link while fetching {collection}"
-                )
+                raise RuntimeError(f"Repeated pagination link while fetching {collection}")
 
             seen_urls.add(next_url)
             url = next_url
             params = {}
         else:
-            raise RuntimeError(
-                f"Exceeded {MAX_PAGES} pages while fetching {collection}"
-            )
+            raise RuntimeError(f"Exceeded {MAX_PAGES} pages while fetching {collection}")
 
     if first_page is None:
         return {
@@ -104,9 +94,7 @@ def fetch_collection(
     first_page["features"] = features
     first_page["numberReturned"] = len(features)
     first_page["links"] = [
-        link
-        for link in first_page.get("links", [])
-        if link.get("rel") != "next"
+        link for link in first_page.get("links", []) if link.get("rel") != "next"
     ]
 
     return first_page

@@ -4,8 +4,6 @@ from builders import city, north_of_centre
 from sitetwin.api import simulate
 from sitetwin.domain import Location, Scenario
 
-pytestmark = pytest.mark.xfail(raises=NotImplementedError, strict=True, reason="not built yet")
-
 CELLS_M = [0, 300, 2000, 2300]
 RESIDENTS = [100, 50, 80, 20]
 
