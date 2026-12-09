@@ -121,7 +121,7 @@ score_location(Location(42.6977, 23.3219), radius_m=500)
 | Need index | I(x) = 100 (0.40 U + 0.25 D + 0.20 C + 0.10 T + 0.05 K): unserved residents in the radius, distance to the nearest pharmacy, Huff market share of a new pharmacy, transit stop within 300 m, commercial premises in the cell. U and D are percentile ranks over all of Sofia; C is min-max scaled. |
 | Competition | Huff model P(i -> j) = d_ij^-2 / sum_k d_ik^-2 over pharmacies within 2 km. Market share = expected customers / residents within 2 km. |
 | Recommendation | Highest-index cells with commercial premises, greedily spaced at least 500 m apart. |
-| Validation | Leave-one-out: each existing pharmacy is removed and the index computed at its site. Removing one of a cluster leaves no gap, so the check covers isolated pharmacies (none other within the radius); on Sofia's data 90% of them rank above the city median. |
+| Validation | Leave-one-out: each existing pharmacy is removed and the index computed at its site. Removing one of a cluster leaves no gap, so the check covers isolated pharmacies (none other within the radius). |
 
 ## Data sources
 
