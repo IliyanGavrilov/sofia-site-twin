@@ -48,6 +48,11 @@ GHS_TIF = "GHS_POP_E2025_GLOBE_R2023A_54009_100_V1_0_R4_C20.tif"
 GHS_LICENSE = "CC BY 4.0, (c) European Union, GHSL R2023A"
 GHS_DATASET = "ghs_pop_2025"
 
+GTFS_URL = "https://gtfs.sofiatraffic.bg/api/v1/static"
+GTFS_FILE = "sofia_traffic_gtfs.zip"
+GTFS_LICENSE = "Creative Commons Attribution 4.0 International (CC BY 4.0)"
+GTFS_DATASET = "sofia_traffic_gtfs_stops"
+OSM_PHARMACIES_DATASET = "osm_pharmacies"
 
 def data_dir() -> Path:
     """Local cache directory for downloaded source files."""
