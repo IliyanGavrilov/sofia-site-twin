@@ -23,16 +23,6 @@ def read_stops(gtfs_zip: Path) -> gpd.GeoDataFrame:
         with archive.open(GTFS_STOPS_MEMBER) as member:
             stops = pd.read_csv(member, dtype=str, encoding="utf-8-sig")
 
-    if stops.empty:
-        return gpd.GeoDataFrame(
-            {
-                "source_ref": pd.Series(dtype="object"),
-                "name": pd.Series(dtype="object"),
-            },
-            geometry=gpd.GeoSeries([], crs=WGS84),
-            crs=WGS84,
-        ).to_crs(epsg=STORAGE_SRID)
-
     if "location_type" in stops:
         location_type = pd.to_numeric(stops["location_type"], errors="coerce").fillna(0)
         stops = stops[location_type.isin(BOARDABLE_LOCATION_TYPES)].copy()
@@ -62,6 +52,10 @@ def read_stops(gtfs_zip: Path) -> gpd.GeoDataFrame:
 
 
 def run(engine: Engine) -> None:
+    """Replace the ``transit_stop`` rows of ``facilities`` with the stops of the Sofia GTFS feed.
+
+    The cached feed is dropped first: timetables change, unlike the one-off cadastre files.
+    """
     (sources.data_dir() / sources.GTFS_FILE).unlink(missing_ok=True)
 
     path = sources.download(sources.GTFS_URL, sources.GTFS_FILE)

@@ -4,10 +4,9 @@ from sqlalchemy import Engine, text
 
 from sitetwin.config import SOFIA_BOUNDS
 from sitetwin.etl import db
+from sitetwin.etl.geometry import centroids
 
 PHARMACY = "pharmacy"
-WGS84 = "EPSG:4326"
-UTM35N = "EPSG:32635"
 FACILITY_COLUMNS = ["category", "name", "address", "source_ref", "lat", "lon"]
 
 UPSERT = text(
@@ -46,11 +45,6 @@ def _inside_sofia(lat: pd.Series, lon: pd.Series) -> pd.Series:
     return lat.between(lat_min, lat_max) & lon.between(lon_min, lon_max)
 
 
-def _representative_points(geometry: gpd.GeoSeries) -> gpd.GeoSeries:
-    """Points stay as they are; polygons become centroids (computed in metres)."""
-    return geometry.to_crs(UTM35N).centroid.to_crs(WGS84)
-
-
 def pharmacies_from_osm(features: gpd.GeoDataFrame) -> pd.DataFrame:
     """Normalise ``amenity=pharmacy`` features (as returned by OSMnx) to facility rows."""
     if features.empty:
@@ -58,7 +52,7 @@ def pharmacies_from_osm(features: gpd.GeoDataFrame) -> pd.DataFrame:
     element = features.index.get_level_values(0).astype(str)
     osm_id = features.index.get_level_values(1).astype(str)
     features = features.reset_index(drop=True)
-    points = _representative_points(features.geometry)
+    points = centroids(features.geometry)
 
     street = _column(features, "addr:street").fillna("").astype(str)
     number = _column(features, "addr:housenumber").fillna("").astype(str)

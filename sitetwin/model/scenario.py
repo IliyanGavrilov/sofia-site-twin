@@ -2,18 +2,13 @@ import numpy as np
 import pandas as pd
 
 from sitetwin.domain import Scenario, ScenarioResult, check_radius
-from sitetwin.geo import to_metres
+from sitetwin.geo import as_xy, to_metres
 from sitetwin.model.kpis import network_kpis
 from sitetwin.model.need_index import CityModel, index_points, nearest_distance, normalise
 
 GAINED = "gained"
 LOST = "lost"
 UNCHANGED = "unchanged"
-
-
-def _as_xy(points) -> np.ndarray:
-    """Coordinates as an (n, 2) float array, also when empty."""
-    return np.asarray(points, dtype=float).reshape(-1, 2)
 
 
 def kept_xy(model: CityModel, scenario: Scenario) -> np.ndarray:
@@ -23,12 +18,12 @@ def kept_xy(model: CityModel, scenario: Scenario) -> np.ndarray:
     if unknown:
         raise ValueError(f"unknown pharmacy ids: {sorted(unknown)}")
     keep = ~model.pharmacies["id"].isin(removed).to_numpy()
-    return _as_xy(model.pharmacy_xy)[keep]
+    return as_xy(model.pharmacy_xy)[keep]
 
 
 def added_xy(scenario: Scenario) -> np.ndarray:
     """The scenario's added pharmacies in metres, in the order of ``scenario.added``."""
-    return _as_xy(to_metres([p.lat for p in scenario.added], [p.lon for p in scenario.added]))
+    return as_xy(to_metres([p.lat for p in scenario.added], [p.lon for p in scenario.added]))
 
 
 def network_xy(model: CityModel, scenario: Scenario) -> np.ndarray:
@@ -72,7 +67,7 @@ def cell_state(
 def simulate(model: CityModel, scenario: Scenario) -> ScenarioResult:
     """Compare today's network (baseline) with the scenario's, by KPI and by cell."""
     scenario.radius_m = check_radius(scenario.radius_m)
-    baseline_xy = _as_xy(model.pharmacy_xy)
+    baseline_xy = as_xy(model.pharmacy_xy)
     kept, added = kept_xy(model, scenario), added_xy(scenario)
     return ScenarioResult(
         baseline=network_kpis(model, baseline_xy, scenario.radius_m),

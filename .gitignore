@@ -27,3 +27,6 @@ data/*
 *.shx
 *.dbf
 *.prj
+
+# Crash dumps from Git for Windows
+*.stackdump

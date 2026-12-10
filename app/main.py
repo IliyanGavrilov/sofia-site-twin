@@ -39,6 +39,8 @@ DISTRICT_SHADING = (layers.NEED, layers.POPULATION, NO_SHADING)
 LAYER_TOGGLES = ("Pharmacies", "Recommendations", "District outlines")
 SELECTED_PHARMACY_KEY = "map_selected_pharmacy"
 TAB_KEY = "main_tabs"
+RECOMMENDATIONS_TAB = "Recommendations"
+SCENARIO_TAB = "What-if scenario"
 SHADING_KEY = "map_shading"
 RECOMMENDATION_DETAIL_KEY = "recommendation_map_detail"
 RECOMMENDATION_SHADING_KEY = "recommendation_map_shading"
@@ -70,7 +72,7 @@ def handle_tab_change() -> None:
     """Switch map settings when changing between Recommendations and What-if."""
     active_tab = st.session_state[TAB_KEY]
 
-    if active_tab == "What-if scenario":
+    if active_tab == SCENARIO_TAB:
         st.session_state[RECOMMENDATION_DETAIL_KEY] = st.session_state.get(DETAIL_KEY, CELLS)
         st.session_state[RECOMMENDATION_SHADING_KEY] = st.session_state.get(
             SHADING_KEY, layers.NEED
@@ -374,7 +376,7 @@ def render_scenario_controls(scenario: Scenario) -> None:
 st.title("Sofia Site Twin")
 districts = districts_geojson()
 
-scenario_mode = st.session_state.get(TAB_KEY, "Recommendations") == "What-if scenario"
+scenario_mode = st.session_state.get(TAB_KEY, RECOMMENDATIONS_TAB) == SCENARIO_TAB
 
 radius, slider_weights, detail, shading, shown = sidebar_inputs(
     districts is not None,
@@ -416,7 +418,7 @@ with map_column:
 
 with panel_column:
     recommendations_tab, scenario_tab = st.tabs(
-        ["Recommendations", "What-if scenario"],
+        [RECOMMENDATIONS_TAB, SCENARIO_TAB],
         key=TAB_KEY,
         on_change=handle_tab_change,
     )

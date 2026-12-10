@@ -15,3 +15,10 @@ def to_metres(lat, lon) -> np.ndarray:
     x = EARTH_RADIUS_M * (lon - lon0) * np.cos(lat0)
     y = EARTH_RADIUS_M * (lat - lat0)
     return np.column_stack([x, y])
+
+
+def as_xy(points) -> np.ndarray:
+    """Coordinates as an (n, 2) float array, also when empty or ``None``."""
+    if points is None:
+        return np.empty((0, 2))
+    return np.asarray(points, dtype=float).reshape(-1, 2)
