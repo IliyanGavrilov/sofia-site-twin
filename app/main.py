@@ -40,8 +40,6 @@ LAYER_TOGGLES = ("Pharmacies", "Recommendations", "District outlines")
 SELECTED_PHARMACY_KEY = "map_selected_pharmacy"
 TAB_KEY = "main_tabs"
 SHADING_KEY = "map_shading"
-TAB_KEY = "main_tabs"
-SHADING_KEY = "map_shading"
 RECOMMENDATION_DETAIL_KEY = "recommendation_map_detail"
 RECOMMENDATION_SHADING_KEY = "recommendation_map_shading"
 # Smallest change worth showing as a delta; anything below rounds to zero on screen.
@@ -67,14 +65,13 @@ def session_scenario() -> Scenario:
     """The what-if scenario of this browser session; it is never written to the database."""
     return st.session_state.setdefault(SCENARIO_KEY, Scenario())
 
+
 def handle_tab_change() -> None:
     """Switch map settings when changing between Recommendations and What-if."""
     active_tab = st.session_state[TAB_KEY]
 
     if active_tab == "What-if scenario":
-        st.session_state[RECOMMENDATION_DETAIL_KEY] = st.session_state.get(
-            DETAIL_KEY, CELLS
-        )
+        st.session_state[RECOMMENDATION_DETAIL_KEY] = st.session_state.get(DETAIL_KEY, CELLS)
         st.session_state[RECOMMENDATION_SHADING_KEY] = st.session_state.get(
             SHADING_KEY, layers.NEED
         )
@@ -82,23 +79,21 @@ def handle_tab_change() -> None:
         st.session_state[SHADING_KEY] = layers.SCENARIO_NEED
 
     else:
-        st.session_state[DETAIL_KEY] = st.session_state.get(
-            RECOMMENDATION_DETAIL_KEY, CELLS
-        )
+        st.session_state[DETAIL_KEY] = st.session_state.get(RECOMMENDATION_DETAIL_KEY, CELLS)
         st.session_state[SHADING_KEY] = st.session_state.get(
             RECOMMENDATION_SHADING_KEY, layers.NEED
         )
+
 
 def clear_selection() -> None:
     st.session_state[SELECTED_KEY] = None
     st.session_state[SELECTED_PHARMACY_KEY] = None
 
 
-def sidebar_inputs(has_districts: bool,
-                   scenario_mode: bool = False,
-                   ) -> tuple[int,
-                              dict[str, float], str,
-                              str, dict[str, bool]]:
+def sidebar_inputs(
+    has_districts: bool,
+    scenario_mode: bool = False,
+) -> tuple[int, dict[str, float], str, str, dict[str, bool]]:
     with st.sidebar:
         radius = st.selectbox(
             "Service radius (m)", ALLOWED_RADII_M, index=ALLOWED_RADII_M.index(DEFAULT_RADIUS_M)
@@ -129,13 +124,9 @@ def sidebar_inputs(has_districts: bool,
             disabled=scenario_mode,
         )
 
-        shown = {
-            name: st.checkbox(name, value=True)
-            for name in LAYER_TOGGLES
-        }
+        shown = {name: st.checkbox(name, value=True) for name in LAYER_TOGGLES}
 
     return radius, weights, detail, shading, shown
-
 
 
 def districts_geojson() -> dict | None:
@@ -168,9 +159,7 @@ def map_layers(
     if shown["District outlines"] and districts is not None:
         visible.append(layers.district_outline_layer(districts))
     if shown["Pharmacies"] and detail == CELLS:
-        active_pharmacies = model.pharmacies[
-            ~model.pharmacies["id"].isin(scenario.removed)
-        ]
+        active_pharmacies = model.pharmacies[~model.pharmacies["id"].isin(scenario.removed)]
         visible.append(layers.pharmacy_layer(active_pharmacies))
     if scenario.added and detail == CELLS:
         visible.append(layers.scenario_pharmacy_layer(scenario.added))
@@ -199,9 +188,8 @@ def selected_objects(event) -> tuple[dict | None, dict | None]:
 
 
 def render_map(
-        visible: list[pdk.Layer],
-        detail: str,
-        centre: tuple[float, float])-> tuple[dict | None, dict | None]:
+    visible: list[pdk.Layer], detail: str, centre: tuple[float, float]
+) -> tuple[dict | None, dict | None]:
     focused = detail == CELLS and FOCUS_KEY in st.session_state
     lat, lon = centre
     zoom = FOCUS_ZOOM if focused else LEVEL_ZOOM[detail]
@@ -271,6 +259,7 @@ def render_factor_comparison(baseline: PointScore, scenario: PointScore) -> None
         after = scenario.contributions.get(factor, 0.0)
         st.write(f"{label}: {before:.2f} → {after:.2f} points ({after - before:+.2f})")
 
+
 def render_pharmacy_selection(
     selected: dict | None,
     model: CityModel,
@@ -296,10 +285,7 @@ def render_pharmacy_selection(
 
     st.subheader("Existing pharmacy")
     st.write(f"**{pharmacy['name']}**")
-    st.write(
-        f"Pharmacy ID: `{pharmacy_id}` · "
-        f"{pharmacy['lat']:.5f}, {pharmacy['lon']:.5f}"
-    )
+    st.write(f"Pharmacy ID: `{pharmacy_id}` · {pharmacy['lat']:.5f}, {pharmacy['lon']:.5f}")
 
     if pharmacy_id in scenario.removed:
         st.info("This pharmacy has already been removed from the scenario.")
@@ -313,6 +299,7 @@ def render_pharmacy_selection(
         scenario.removed.append(int(pharmacy_id))
         clear_selection()
         st.rerun()
+
 
 def render_selection(
     selected: dict | None,
@@ -375,7 +362,10 @@ def render_scenario_controls(scenario: Scenario) -> None:
             scenario.added.pop(number - 1)
             clear_selection()
             st.rerun()
-    if st.button("Reset scenario",disabled=not (scenario.added or scenario.removed),):
+    if st.button(
+        "Reset scenario",
+        disabled=not (scenario.added or scenario.removed),
+    ):
         st.session_state[SCENARIO_KEY] = Scenario()
         clear_selection()
         st.rerun()
@@ -384,9 +374,7 @@ def render_scenario_controls(scenario: Scenario) -> None:
 st.title("Sofia Site Twin")
 districts = districts_geojson()
 
-scenario_mode = (
-    st.session_state.get(TAB_KEY, "Recommendations") == "What-if scenario"
-)
+scenario_mode = st.session_state.get(TAB_KEY, "Recommendations") == "What-if scenario"
 
 radius, slider_weights, detail, shading, shown = sidebar_inputs(
     districts is not None,
@@ -414,7 +402,11 @@ map_column, panel_column = st.columns([3, 2])
 with map_column:
     visible = map_layers(model, result, simulation, scenario, detail, shading, shown, districts)
 
-    picked_cell, picked_pharmacy = render_map(visible,detail,view_centre(model.cells, detail),)
+    picked_cell, picked_pharmacy = render_map(
+        visible,
+        detail,
+        view_centre(model.cells, detail),
+    )
     if picked_cell is not None:
         st.session_state[SELECTED_KEY] = picked_cell
         st.session_state[SELECTED_PHARMACY_KEY] = None
@@ -425,8 +417,9 @@ with map_column:
 with panel_column:
     recommendations_tab, scenario_tab = st.tabs(
         ["Recommendations", "What-if scenario"],
-        key=TAB_KEY,on_change=handle_tab_change,
-        )
+        key=TAB_KEY,
+        on_change=handle_tab_change,
+    )
     with recommendations_tab:
         render_recommendations(result.top, focus)
         st.download_button(
@@ -435,28 +428,28 @@ with panel_column:
             file_name="sofia-pharmacy-need.gpkg",
             mime="application/geopackage+sqlite3",
         )
-with scenario_tab:
-    render_kpis(simulation.baseline, simulation.scenario)
+    with scenario_tab:
+        render_kpis(simulation.baseline, simulation.scenario)
 
-    if detail == CELLS:
-        selected_pharmacy = st.session_state.get(SELECTED_PHARMACY_KEY)
+        if detail == CELLS:
+            selected_pharmacy = st.session_state.get(SELECTED_PHARMACY_KEY)
 
-        if selected_pharmacy is not None:
-            render_pharmacy_selection(
-                selected_pharmacy,
-                model,
-                scenario,
-            )
+            if selected_pharmacy is not None:
+                render_pharmacy_selection(
+                    selected_pharmacy,
+                    model,
+                    scenario,
+                )
+            else:
+                render_selection(
+                    st.session_state.get(SELECTED_KEY),
+                    model,
+                    result.heatmap,
+                    scenario,
+                    weights,
+                )
         else:
-            render_selection(
-                st.session_state.get(SELECTED_KEY),
-                model,
-                result.heatmap,
-                scenario,
-                weights,
-            )
-    else:
-        st.info("Switch the map detail to Cells to place a simulated pharmacy.")
+            st.info("Switch the map detail to Cells to place a simulated pharmacy.")
 
-    st.divider()
-    render_scenario_controls(scenario)
+        st.divider()
+        render_scenario_controls(scenario)

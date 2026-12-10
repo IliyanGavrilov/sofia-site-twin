@@ -20,12 +20,13 @@ def run_districts(engine: Engine) -> None:
         log.info("stored %d districts", districts.store_districts(conn))
 
 
+# Steps run in this order; "metrics" needs the facilities loaded by the two before it.
 STEPS: dict[str, Callable[[Engine], None]] = {
     "schema": run_schema,
     "districts": run_districts,
     "buildings": demand.run,
     "pharmacies": pharmacies.run,
-    "stops": transit.run,
+    "transit": transit.run,
     "metrics": metrics.run,
 }
 

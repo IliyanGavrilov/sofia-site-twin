@@ -1,4 +1,3 @@
-
 import logging
 import zipfile
 from pathlib import Path
@@ -17,6 +16,7 @@ WGS84 = "EPSG:4326"
 BOARDABLE_LOCATION_TYPES = {0}
 STOP = "transit_stop"
 
+
 def read_stops(gtfs_zip: Path) -> gpd.GeoDataFrame:
     """Read boardable GTFS stops as points in the configured storage CRS."""
     with zipfile.ZipFile(gtfs_zip) as archive:
@@ -34,10 +34,7 @@ def read_stops(gtfs_zip: Path) -> gpd.GeoDataFrame:
         ).to_crs(epsg=STORAGE_SRID)
 
     if "location_type" in stops:
-        location_type = (
-            pd.to_numeric(stops["location_type"], errors="coerce")
-            .fillna(0)
-        )
+        location_type = pd.to_numeric(stops["location_type"], errors="coerce").fillna(0)
         stops = stops[location_type.isin(BOARDABLE_LOCATION_TYPES)].copy()
 
     stops["stop_lat"] = pd.to_numeric(stops["stop_lat"], errors="coerce")

@@ -1,4 +1,3 @@
-
 import numpy as np
 import pandas as pd
 
@@ -17,23 +16,24 @@ def _as_xy(points) -> np.ndarray:
     return np.asarray(points, dtype=float).reshape(-1, 2)
 
 
-def network_xy(model: CityModel, scenario: Scenario) -> np.ndarray:
-    """Pharmacy coordinates in metres after the scenario: today's, minus removed, plus added.
-
-    ``scenario.removed`` holds ids from the ``id`` column of today's pharmacies. A pharmacy the
-    user added is removed by dropping it from ``scenario.added``, so it needs no id.
-    The added pharmacies come last, in the order of ``scenario.added``.
-    """
+def kept_xy(model: CityModel, scenario: Scenario) -> np.ndarray:
+    """Today's pharmacies in metres, minus the ones ``scenario.removed`` names by id."""
     removed = set(scenario.removed)
     unknown = removed - set(model.pharmacies["id"])
     if unknown:
         raise ValueError(f"unknown pharmacy ids: {sorted(unknown)}")
     keep = ~model.pharmacies["id"].isin(removed).to_numpy()
-    existing = _as_xy(model.pharmacy_xy)[keep]
-    if not scenario.added:
-        return existing
-    added = _as_xy(to_metres([p.lat for p in scenario.added], [p.lon for p in scenario.added]))
-    return np.vstack([existing, added])
+    return _as_xy(model.pharmacy_xy)[keep]
+
+
+def added_xy(scenario: Scenario) -> np.ndarray:
+    """The scenario's added pharmacies in metres, in the order of ``scenario.added``."""
+    return _as_xy(to_metres([p.lat for p in scenario.added], [p.lon for p in scenario.added]))
+
+
+def network_xy(model: CityModel, scenario: Scenario) -> np.ndarray:
+    """Pharmacy coordinates after the scenario: the kept ones first, then the added ones."""
+    return np.vstack([kept_xy(model, scenario), added_xy(scenario)])
 
 
 def cell_state(
@@ -73,40 +73,9 @@ def simulate(model: CityModel, scenario: Scenario) -> ScenarioResult:
     """Compare today's network (baseline) with the scenario's, by KPI and by cell."""
     scenario.radius_m = check_radius(scenario.radius_m)
     baseline_xy = _as_xy(model.pharmacy_xy)
-    scenario_xy = network_xy(model, scenario)
-    added_xy = (
-        _as_xy(
-            to_metres(
-                [p.lat for p in scenario.added],
-                [p.lon for p in scenario.added],
-            )
-        )
-        if scenario.added
-        else np.empty((0, 2), dtype=float)
-    )
-    existing_scenario_xy = (
-        scenario_xy[:-len(added_xy)]
-        if len(added_xy)
-        else scenario_xy
-    )
-
+    kept, added = kept_xy(model, scenario), added_xy(scenario)
     return ScenarioResult(
-        baseline=network_kpis(
-            model,
-            baseline_xy,
-            scenario.radius_m,
-        ),
-        scenario=network_kpis(
-            model,
-            existing_scenario_xy,
-            scenario.radius_m,
-            added_xy,
-        ),
-        cells=cell_state(
-            model,
-            scenario,
-            baseline_xy,
-            scenario_xy,
-        ),
+        baseline=network_kpis(model, baseline_xy, scenario.radius_m),
+        scenario=network_kpis(model, kept, scenario.radius_m, added),
+        cells=cell_state(model, scenario, baseline_xy, np.vstack([kept, added])),
     )
-

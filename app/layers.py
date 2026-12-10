@@ -124,7 +124,7 @@ def district_fill_layer(districts: dict, summary: pd.DataFrame, shading: str) ->
 
 
 def pharmacy_layer(pharmacies: pd.DataFrame) -> pdk.Layer:
-    data = pharmacies.assign(tooltip=pharmacies.name,pharmacy_id=pharmacies.id,)
+    data = pharmacies.assign(tooltip=pharmacies.name)
     return pdk.Layer(
         "ScatterplotLayer",
         data,

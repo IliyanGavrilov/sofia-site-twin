@@ -74,10 +74,10 @@ def pharmacies_from_osm(features: gpd.GeoDataFrame) -> pd.DataFrame:
             "lon": points.x,
         }
     )
-    return _clean(frame, what="OSM pharmacies")
+    return _clean(frame)
 
 
-def _clean(frame: pd.DataFrame, what: str) -> pd.DataFrame:
+def _clean(frame: pd.DataFrame) -> pd.DataFrame:
     """Drop rows with unusable coordinates (or outside Sofia) and duplicate source ids."""
     frame = frame[_inside_sofia(frame["lat"], frame["lon"])]
     frame = frame.drop_duplicates("source_ref")

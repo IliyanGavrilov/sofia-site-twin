@@ -1,4 +1,3 @@
-
 import math
 
 import numpy as np
@@ -62,11 +61,7 @@ def network_kpis(
 
     existing_xy = _as_xy(pharmacy_xy)
     additions = _as_xy(added_xy)
-    network_xy = (
-        np.vstack([existing_xy, additions])
-        if len(additions)
-        else existing_xy
-    )
+    network_xy = np.vstack([existing_xy, additions]) if len(additions) else existing_xy
 
     residents = model.residents
     total = float(residents.sum())
@@ -76,11 +71,7 @@ def network_kpis(
     pharmacy_count = len(network_xy)
 
     if pharmacy_count:
-        mean_distance = (
-            float(np.average(distance, weights=residents))
-            if total > 0
-            else 0.0
-        )
+        mean_distance = float(np.average(distance, weights=residents)) if total > 0 else 0.0
         residents_per_pharmacy = total / pharmacy_count
     else:
         mean_distance = math.inf if total > 0 else 0.0
