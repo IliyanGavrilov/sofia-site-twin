@@ -97,12 +97,17 @@ python -m sitetwin.etl districts    # run a single ingestion step
    premises, at least 500 m apart. Each shows its index breakdown, how many residents it
    would newly serve and its expected Huff market share.
 4. **Download as GeoPackage** to open the heatmap and the picks in QGIS or any GIS tool.
+5. Open the **What-if scenario** tab to test a change before making it. Click a cell to
+   add a simulated pharmacy, or click an existing one to remove it. The KPI cards compare
+   the scenario with today: unserved residents, mean distance to the nearest pharmacy,
+   residents per pharmacy and the market share the added pharmacies would win. The
+   scenario lives only in your browser session.
 
 ### From code
 
 ```python
-from sitetwin import recommend, score_location
-from sitetwin.domain import Location, Weights
+from sitetwin import recommend, score_location, simulate
+from sitetwin.domain import Location, Scenario, Weights
 
 result = recommend(radius_m=500, weights=Weights(), count=5)
 result.top[0].score
@@ -111,6 +116,9 @@ result.top[0].score
 #            newly_served=2580.5, distance_m=4345.6, market_share_pct=100.0)
 
 score_location(Location(42.6977, 23.3219), radius_m=500)
+
+what_if = simulate(Scenario(added=[Location(42.6977, 23.3219)], removed=[12], radius_m=500))
+what_if.baseline.unserved_residents, what_if.scenario.unserved_residents
 ```
 
 ## Model

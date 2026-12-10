@@ -2,7 +2,7 @@ import logging
 
 import geopandas as gpd
 import osmnx as ox
-from sqlalchemy import Engine
+from sqlalchemy import Engine, text
 
 from sitetwin import config
 from sitetwin.etl import facilities, sources
@@ -11,18 +11,12 @@ log = logging.getLogger(__name__)
 
 PHARMACY_TAGS = {"amenity": "pharmacy"}
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+CITY_BOUNDARY = text("SELECT ST_UnaryUnion(ST_Collect(geom)) AS geometry FROM districts")
 
 
 def run(engine: Engine) -> None:
     """Replace pharmacy rows with OSM pharmacies inside Sofia's district boundaries."""
-    boundary_gdf = gpd.read_postgis(
-        """
-        SELECT ST_UnaryUnion(ST_Collect(geom)) AS geometry
-        FROM districts
-        """,
-        engine,
-        geom_col="geometry",
-    )
+    boundary_gdf = gpd.read_postgis(CITY_BOUNDARY, engine, geom_col="geometry")
     if boundary_gdf.empty or boundary_gdf.geometry.iloc[0] is None:
         raise RuntimeError(
             "Sofia district boundaries are missing. Run the districts ETL step first."
