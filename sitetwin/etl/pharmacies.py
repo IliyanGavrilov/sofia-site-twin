@@ -2,7 +2,6 @@ import logging
 
 import geopandas as gpd
 import osmnx as ox
-from shapely.geometry import box
 from sqlalchemy import Engine
 
 from sitetwin import config
@@ -28,14 +27,43 @@ def fetch_pharmacies(place: str) -> gpd.GeoDataFrame:
 
 
 def run(engine: Engine) -> None:
-    """Replace the ``pharmacy`` rows of ``facilities`` with the current OSM pharmacies."""
-    lon_min, lat_min, lon_max, lat_max = config.SOFIA_BOUNDS
-    features = ox.features_from_polygon(box(lon_min, lat_min, lon_max, lat_max), PHARMACY_TAGS)
+    """Replace pharmacy rows with OSM pharmacies inside Sofia's district boundaries."""
+    boundary_gdf = gpd.read_postgis(
+        """
+        SELECT ST_UnaryUnion(ST_Collect(geom)) AS geometry
+        FROM districts
+        """,
+        engine,
+        geom_col="geometry",
+    )
+    if boundary_gdf.empty or boundary_gdf.geometry.iloc[0] is None:
+        raise RuntimeError(
+            "Sofia district boundaries are missing. Run the districts ETL step first."
+        )
+
+    boundary = boundary_gdf.geometry.iloc[0]
+    features = ox.features_from_polygon(
+        boundary,
+        PHARMACY_TAGS,
+    )
+
+    # Convert OSM features into the project's standard facility format.
+    pharmacies = facilities.pharmacies_from_osm(features)
+
+    # Keep only pharmacies whose representative points are inside Sofia.
+    points = gpd.GeoSeries(
+        gpd.points_from_xy(pharmacies["lon"], pharmacies["lat"]),
+        crs=config.STORAGE_SRID,
+    )
+
+    pharmacies = pharmacies.loc[points.apply(boundary.covers)].copy()
+
     count = facilities.load_facilities(
         engine,
-        facilities.pharmacies_from_osm(features),
+        pharmacies,
         sources.OSM_PHARMACIES_DATASET,
         OVERPASS_URL,
         sources.OSM_LICENSE,
     )
+
     log.info("stored %d pharmacies", count)

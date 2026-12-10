@@ -5,8 +5,6 @@ import pytest
 from sitetwin.config import STORAGE_SRID
 from sitetwin.etl.transit import read_stops
 
-pytestmark = pytest.mark.xfail(raises=NotImplementedError, strict=True, reason="not built yet")
-
 STOPS_TXT = """stop_id,stop_name,stop_lat,stop_lon
 A1,Сердика,42.6977,23.3219
 B2,НДК,42.6847,23.3189

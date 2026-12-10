@@ -1,22 +1,13 @@
-import logging
-import zipfile
-from pathlib import Path
-
 import geopandas as gpd
 import pandas as pd
 from sqlalchemy import Engine, text
 
 from sitetwin.config import SOFIA_BOUNDS
-from sitetwin.etl import db, sources
-
-log = logging.getLogger(__name__)
+from sitetwin.etl import db
 
 PHARMACY = "pharmacy"
-STOP = "transit_stop"
 WGS84 = "EPSG:4326"
 UTM35N = "EPSG:32635"
-GTFS_STOPS_MEMBER = "stops.txt"
-BOARDABLE_LOCATION_TYPES = {0}
 FACILITY_COLUMNS = ["category", "name", "address", "source_ref", "lat", "lon"]
 
 UPSERT = text(
@@ -86,47 +77,11 @@ def pharmacies_from_osm(features: gpd.GeoDataFrame) -> pd.DataFrame:
     return _clean(frame, what="OSM pharmacies")
 
 
-def stops_from_gtfs(stops: pd.DataFrame) -> pd.DataFrame:
-    """Normalise a GTFS ``stops.txt`` table (read with ``dtype=str``) to facility rows."""
-    if stops.empty:
-        return _empty()
-    if "location_type" in stops:
-        kind = pd.to_numeric(stops["location_type"], errors="coerce").fillna(0)
-        stops = stops[kind.isin(BOARDABLE_LOCATION_TYPES)]
-    stops = stops.reset_index(drop=True)
-
-    frame = pd.DataFrame(
-        {
-            "category": STOP,
-            "name": _column(stops, "stop_name"),
-            "address": pd.NA,
-            "source_ref": stops["stop_id"].astype(str),
-            "lat": pd.to_numeric(stops["stop_lat"], errors="coerce"),
-            "lon": pd.to_numeric(stops["stop_lon"], errors="coerce"),
-        }
-    )
-    return _clean(frame, what="GTFS stops")
-
-
 def _clean(frame: pd.DataFrame, what: str) -> pd.DataFrame:
     """Drop rows with unusable coordinates (or outside Sofia) and duplicate source ids."""
-    total = len(frame)
     frame = frame[_inside_sofia(frame["lat"], frame["lon"])]
     frame = frame.drop_duplicates("source_ref")
-    if len(frame) < total:
-        log.warning(
-            "%s: dropped %d of %d rows (bad coordinates, outside Sofia, duplicates)",
-            what,
-            total - len(frame),
-            total,
-        )
     return frame.reset_index(drop=True)[FACILITY_COLUMNS]
-
-
-def read_gtfs_stops(path: Path) -> pd.DataFrame:
-    """Read ``stops.txt`` from a GTFS zip as strings (keeps ids like ``0042`` intact)."""
-    with zipfile.ZipFile(path) as archive, archive.open(GTFS_STOPS_MEMBER) as member:
-        return pd.read_csv(member, dtype=str, encoding="utf-8-sig")
 
 
 def load_facilities(
@@ -145,19 +100,3 @@ def load_facilities(
         conn.execute(UPSERT, [{**record, "dataset_id": dataset_id} for record in records])
         conn.execute(DELETE_STALE, {"dataset_id": dataset_id, "refs": list(frame["source_ref"])})
     return len(records)
-
-
-def run_stops(engine: Engine, refresh: bool = True) -> None:
-    """ETL step: GTFS stops -> ``facilities`` (category ``transit_stop``).
-
-    ``sources.download`` caches forever, so the cached zip is dropped first when
-    ``refresh`` is set; the timetable changes, unlike the one-off cadastre files.
-    """
-    if refresh:
-        (sources.data_dir() / sources.GTFS_FILE).unlink(missing_ok=True)
-    path = sources.download(sources.GTFS_URL, sources.GTFS_FILE)
-    frame = stops_from_gtfs(read_gtfs_stops(path))
-    count = load_facilities(
-        engine, frame, sources.GTFS_DATASET, sources.GTFS_URL, sources.GTFS_LICENSE
-    )
-    log.info("stored %d transit stops", count)
