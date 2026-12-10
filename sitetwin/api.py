@@ -13,6 +13,7 @@ from sitetwin.domain import (
     check_radius,
 )
 from sitetwin.model import recommend as recommender
+from sitetwin.model import scenario as scenarios
 from sitetwin.model.need_index import CityModel
 from sitetwin.sample import SampleRepository
 
@@ -58,4 +59,4 @@ def score_location(
 
 def simulate(scenario: Scenario, model: CityModel | None = None) -> ScenarioResult:
     """Baseline vs scenario KPIs for a what-if change to the pharmacy network."""
-    raise NotImplementedError("simulate() is not implemented yet")
+    return scenarios.simulate(model or default_model(), scenario)

@@ -1,10 +1,7 @@
 import numpy as np
-import pytest
 from builders import city
 
 from sitetwin.model.kpis import network_kpis
-
-pytestmark = pytest.mark.xfail(raises=NotImplementedError, strict=True, reason="not built yet")
 
 
 def test_residents_beyond_the_radius_are_unserved():

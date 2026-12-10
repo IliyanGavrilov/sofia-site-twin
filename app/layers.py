@@ -2,9 +2,10 @@ import numpy as np
 import pandas as pd
 import pydeck as pdk
 
-from sitetwin.domain import Recommendation
+from sitetwin.domain import Location, Recommendation
 
 NEED = "Need index"
+SCENARIO_NEED = "Scenario need index"
 POPULATION = "Population"
 INDEX_MAX = 100
 POPULATION_QUANTILE = 0.98
@@ -15,10 +16,12 @@ NEED_RAMP = np.array([(255, 255, 204), (254, 178, 76), (240, 59, 32), (128, 0, 3
 POPULATION_RAMP = np.array([(239, 243, 255), (158, 202, 225), (49, 130, 189), (8, 48, 107)])
 PHARMACY_COLOUR = [255, 255, 255, 240]
 RECOMMENDATION_COLOUR = [0, 170, 90, 240]
+SCENARIO_PHARMACY_COLOUR = [0, 150, 220, 240]
 OUTLINE_COLOUR = [30, 30, 30, 255]
 DISTRICT_COLOUR = [60, 60, 60, 200]
 PHARMACY_RADIUS_M = 40
 RECOMMENDATION_RADIUS_M = 110
+SCENARIO_PHARMACY_RADIUS_M = 55
 MIN_PIXELS = 4
 RANK_LABEL_SIZE = 18
 LINE_WIDTH_PX = 2
@@ -35,7 +38,7 @@ def ramp_colours(values: pd.Series, ramp: np.ndarray, upper: float) -> list[list
 
 
 def shade(values: pd.Series, shading: str) -> list[list[int]]:
-    if shading == NEED:
+    if shading in (NEED, SCENARIO_NEED):
         return ramp_colours(values, NEED_RAMP, INDEX_MAX)
     return ramp_colours(values, POPULATION_RAMP, values.quantile(POPULATION_QUANTILE))
 
@@ -51,6 +54,32 @@ def cell_layer(heatmap: pd.DataFrame, residents: pd.Series, shading: str) -> pdk
                 f"Unserved residents {row.unserved:,.0f}\n"
                 f"Nearest pharmacy {row.distance:,.0f} m\nMarket share {row.market_share:.1f}%"
                 for row, people in zip(heatmap.itertuples(), residents, strict=True)
+            ],
+        }
+    )
+    return pdk.Layer(
+        "H3HexagonLayer",
+        data,
+        id="cells",
+        get_hexagon="h3_index",
+        get_fill_color="colour",
+        extruded=False,
+        stroked=False,
+        pickable=True,
+    )
+
+
+def scenario_cell_layer(cells: pd.DataFrame, shading: str) -> pdk.Layer:
+    """Cells shaded by the scenario's need index, or by residents."""
+    values = cells["index_scenario"] if shading == SCENARIO_NEED else cells["residents"]
+    data = pd.DataFrame(
+        {
+            "h3_index": cells.h3_index,
+            "colour": shade(values, shading),
+            "tooltip": [
+                f"Scenario need index {row.index_scenario:.0f}\nResidents {row.residents:,.0f}\n"
+                f"Nearest pharmacy {row.dist_scenario_m:,.0f} m\nService: {row.status}"
+                for row in cells.itertuples()
             ],
         }
     )
@@ -108,6 +137,29 @@ def pharmacy_layer(pharmacies: pd.DataFrame) -> pdk.Layer:
         stroked=True,
         line_width_min_pixels=PHARMACY_OUTLINE_PX,
         pickable=True,
+    )
+
+
+def scenario_pharmacy_layer(added: list[Location]) -> pdk.Layer:
+    """Pharmacies added in the what-if scenario."""
+    data = pd.DataFrame(
+        {
+            "lat": [location.lat for location in added],
+            "lon": [location.lon for location in added],
+            "tooltip": [f"Simulated pharmacy #{number}" for number in range(1, len(added) + 1)],
+        }
+    )
+    return pdk.Layer(
+        "ScatterplotLayer",
+        data,
+        id="scenario-pharmacies",
+        get_position="[lon, lat]",
+        get_radius=SCENARIO_PHARMACY_RADIUS_M,
+        radius_min_pixels=MIN_PIXELS * 2,
+        get_fill_color=SCENARIO_PHARMACY_COLOUR,
+        get_line_color=OUTLINE_COLOUR,
+        stroked=True,
+        line_width_min_pixels=LINE_WIDTH_PX,
     )
 
 
